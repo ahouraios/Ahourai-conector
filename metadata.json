@@ -1,0 +1,8 @@
+{
+  "name": "رابط اهورایی",
+  "description": "سامانه اشتراک و انتقال سریع و مستقیم متن، پیوند و فایل بین گوشی و سیستم با ذخیره‌سازی ابری در هاست و حفظ کامل دسته‌بندی‌ها",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

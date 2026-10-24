@@ -1,0 +1,108 @@
+{
+  "rooms": {
+    "101": {
+      "items": [],
+      "categories": [
+        {
+          "id": "cat_work",
+          "name": "کاری و پروژه‌ها",
+          "color": "blue",
+          "icon": "Briefcase"
+        },
+        {
+          "id": "cat_personal",
+          "name": "شخصی و یادداشت‌ها",
+          "color": "emerald",
+          "icon": "User"
+        },
+        {
+          "id": "cat_media",
+          "name": "رسانه و تصاویر",
+          "color": "purple",
+          "icon": "Image"
+        },
+        {
+          "id": "cat_links",
+          "name": "پیوندها و مقالات",
+          "color": "amber",
+          "icon": "Bookmark"
+        }
+      ],
+      "lastUpdated": 1792863298438
+    },
+    "1000": {
+      "items": [
+        {
+          "id": "item_1792863091915_xagau",
+          "type": "link",
+          "content": "https://youtu.be/J7uAAYx5lMw?si=1s4Yl4uGKbubhtxi",
+          "categoryId": "link",
+          "senderDevice": "desktop",
+          "createdAt": 1792863091915
+        }
+      ],
+      "categories": [
+        {
+          "id": "cat_work",
+          "name": "کاری و پروژه‌ها",
+          "color": "blue",
+          "icon": "Briefcase"
+        },
+        {
+          "id": "cat_personal",
+          "name": "شخصی و یادداشت‌ها",
+          "color": "emerald",
+          "icon": "User"
+        },
+        {
+          "id": "cat_media",
+          "name": "رسانه و تصاویر",
+          "color": "purple",
+          "icon": "Image"
+        },
+        {
+          "id": "cat_links",
+          "name": "پیوندها و مقالات",
+          "color": "amber",
+          "icon": "Bookmark"
+        }
+      ],
+      "lastUpdated": 1792863350447,
+      "retentionHours": 24
+    },
+    "test-temp": {
+      "items": [],
+      "categories": [
+        {
+          "id": "cat_work",
+          "name": "کاری و پروژه‌ها",
+          "color": "blue",
+          "icon": "Briefcase"
+        },
+        {
+          "id": "cat_personal",
+          "name": "شخصی و یادداشت‌ها",
+          "color": "emerald",
+          "icon": "User"
+        },
+        {
+          "id": "cat_media",
+          "name": "رسانه و تصاویر",
+          "color": "purple",
+          "icon": "Image"
+        },
+        {
+          "id": "cat_links",
+          "name": "پیوندها و مقالات",
+          "color": "amber",
+          "icon": "Bookmark"
+        }
+      ],
+      "retentionHours": 0,
+      "lastUpdated": 1792865360935,
+      "createdAt": 1792865360935,
+      "isTemporary": true,
+      "expiresAt": 1792867160935
+    }
+  }
+}
