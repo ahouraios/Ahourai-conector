@@ -20,6 +20,7 @@ import { BatchActionBar } from './components/BatchActionBar';
 import { SharedItem, Category, FilterType, AppTheme } from './types';
 import {
   fetchRoomState,
+  fetchRoomSync,
   createItem,
   updateRoomItem,
   uploadFilesWithProgress,
@@ -32,7 +33,13 @@ import {
   downloadRoomBackup,
 } from './utils/api';
 import { playNotificationSound, playSuccessSound } from './utils/audio';
-import { isMobileDevice, toPersianDigits } from './utils/helpers';
+import {
+  isMobileDevice,
+  toPersianDigits,
+  getSavedRoomPin,
+  saveRoomPin,
+  clearRoomPin,
+} from './utils/helpers';
 
 export function App() {
   // Room state
@@ -51,8 +58,8 @@ export function App() {
   const [roomPin, setRoomPin] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
-      const r = urlParams.get('room') || '1000';
-      return sessionStorage.getItem(`ahourai_pin_${r}`) || '';
+      const r = (urlParams.get('room') || '1000').trim().toLowerCase();
+      return getSavedRoomPin(r);
     }
     return '';
   });
@@ -128,6 +135,8 @@ export function App() {
 
   const fileInputHiddenRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastUpdatedRef = useRef<number>(0);
+  const itemCountRef = useRef<number>(0);
 
   // Keyboard shortcut: Ctrl+K or / to quickly jump to search input
   useEffect(() => {
@@ -212,9 +221,9 @@ export function App() {
     document.title = newName;
   };
 
-  // Load Room Data from API
-  const loadRoom = useCallback(async (targetRoom: string, targetPin?: string) => {
-    setIsLoading(true);
+  // Load Room Data from API (supports initial load and silent background sync)
+  const loadRoom = useCallback(async (targetRoom: string, targetPin?: string, silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const res = await fetchRoomState(targetRoom, targetPin);
       if (res.isExpired) {
@@ -227,38 +236,107 @@ export function App() {
       setIsTemporary(Boolean(res.isTemporary));
       setExpiresAt(res.expiresAt);
       setCategories(res.categories || []);
-      setItems(res.items || []);
+      setItems((prev) => {
+        const nextItems = res.items || [];
+        if (silent && nextItems.length > prev.length && prev.length > 0) {
+          playNotificationSound();
+        }
+        itemCountRef.current = nextItems.length;
+        return nextItems;
+      });
       setRetentionHours(res.retentionHours || 0);
+      if (res.lastUpdated) {
+        lastUpdatedRef.current = res.lastUpdated;
+      }
       setIsConnected(true);
     } catch (err: any) {
       console.error('Failed to load room:', err);
       setIsConnected(false);
-      const msg = err?.message && !err.message.includes('Failed to fetch') 
-        ? err.message 
-        : 'در حال برقراری ارتباط با سرور...';
-      showToast(msg, 'error');
+      if (!silent) {
+        const msg = err?.message && !err.message.includes('Failed to fetch') 
+          ? err.message 
+          : 'در حال برقراری ارتباط با سرور...';
+        showToast(msg, 'error');
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, []);
 
   // Initial and Room Switch Loading
   useEffect(() => {
-    loadRoom(roomId, roomPin);
+    lastUpdatedRef.current = 0;
+    loadRoom(roomId, roomPin, false);
     setSelectedItemIds([]);
   }, [roomId, loadRoom, roomPin]);
+
+  // Hybrid Background Delta Sync & Focus/Online Recovery (Ensures instant sync even if host proxy buffers SSE)
+  useEffect(() => {
+    let isChecking = false;
+
+    const checkSync = async () => {
+      if (isChecking || (typeof document !== 'undefined' && document.hidden)) return;
+      isChecking = true;
+      try {
+        const syncData = await fetchRoomSync(roomId);
+        if (!syncData) return;
+
+        if (syncData.isExpired) {
+          showToast('زمان این اتاق موقت به پایان رسیده و پاکسازی شد', 'error');
+          setRoomId('1000');
+          return;
+        }
+
+        setIsConnected(true);
+
+        const serverChanged =
+          (syncData.lastUpdated && syncData.lastUpdated > lastUpdatedRef.current) ||
+          syncData.itemCount !== itemCountRef.current;
+
+        if (serverChanged) {
+          lastUpdatedRef.current = syncData.lastUpdated;
+          await loadRoom(roomId, roomPin, true);
+        }
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    const interval = setInterval(checkSync, 4000);
+
+    const handleVisibilityOrFocus = () => {
+      if (!document.hidden) {
+        checkSync();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('online', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('online', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [roomId, roomPin, loadRoom]);
 
   // Server-Sent Events (SSE) Real-Time Subscription
   useEffect(() => {
     const unsub = subscribeToRoom(roomId, {
       onItemAdded: (data) => {
+        lastUpdatedRef.current = Date.now();
         setItems((prev) => {
           if (prev.some((it) => it.id === data.id)) return prev;
-          return [data, ...prev];
+          const next = [data, ...prev];
+          itemCountRef.current = next.length;
+          return next;
         });
         playNotificationSound();
       },
       onItemUpdated: (updatedItem) => {
+        lastUpdatedRef.current = Date.now();
         setItems((prev) =>
           prev.map((it) => (it.id === updatedItem.id ? updatedItem : it))
         );
@@ -268,14 +346,25 @@ export function App() {
         setRoomId('1000');
       },
       onItemDeleted: (id) => {
-        setItems((prev) => prev.filter((it) => it.id !== id));
+        lastUpdatedRef.current = Date.now();
+        setItems((prev) => {
+          const next = prev.filter((it) => it.id !== id);
+          itemCountRef.current = next.length;
+          return next;
+        });
         setSelectedItemIds((prev) => prev.filter((i) => i !== id));
       },
       onItemsBatchDeleted: (deletedIds) => {
-        setItems((prev) => prev.filter((it) => !deletedIds.includes(it.id)));
+        lastUpdatedRef.current = Date.now();
+        setItems((prev) => {
+          const next = prev.filter((it) => !deletedIds.includes(it.id));
+          itemCountRef.current = next.length;
+          return next;
+        });
         setSelectedItemIds((prev) => prev.filter((i) => !deletedIds.includes(i)));
       },
       onItemsBatchUpdated: (ids, categoryId) => {
+        lastUpdatedRef.current = Date.now();
         setItems((prev) =>
           prev.map((it) =>
             ids.includes(it.id) ? { ...it, categoryId: categoryId || undefined } : it
@@ -283,25 +372,29 @@ export function App() {
         );
       },
       onItemsCleared: () => {
+        lastUpdatedRef.current = Date.now();
+        itemCountRef.current = 0;
         setItems([]);
         setSelectedItemIds([]);
       },
       onCategoriesUpdated: (cats) => {
+        lastUpdatedRef.current = Date.now();
         setCategories(cats);
       },
       onRetentionChanged: (hours) => {
+        lastUpdatedRef.current = Date.now();
         setRetentionHours(hours);
       },
       onItemsPurged: (count) => {
-        loadRoom(roomId, roomPin);
+        loadRoom(roomId, roomPin, true);
         showToast(`پاکسازی خودکار: ${toPersianDigits(count)} مورد منقضی شده از هاست حذف شدند.`, 'success');
       },
       onLockChanged: (locked) => {
         setIsLocked(locked);
         if (locked) {
-          const currentCachedPin = sessionStorage.getItem(`ahourai_pin_${roomId}`);
+          const currentCachedPin = getSavedRoomPin(roomId);
           if (currentCachedPin) {
-            loadRoom(roomId, currentCachedPin);
+            loadRoom(roomId, currentCachedPin, true);
           } else {
             setIsUnlocked(false);
           }
@@ -506,9 +599,9 @@ export function App() {
     setRoomId(norm);
     if (pin) {
       setRoomPin(pin);
-      sessionStorage.setItem(`ahourai_pin_${norm}`, pin);
+      saveRoomPin(norm, pin);
     } else {
-      const cachedPin = sessionStorage.getItem(`ahourai_pin_${norm}`) || '';
+      const cachedPin = getSavedRoomPin(norm);
       setRoomPin(cachedPin);
     }
     setSelectedCategoryId(null);
@@ -521,11 +614,11 @@ export function App() {
     setIsLocked(locked);
     if (locked && pin) {
       setRoomPin(pin);
-      sessionStorage.setItem(`ahourai_pin_${roomId}`, pin);
+      saveRoomPin(roomId, pin);
       setIsUnlocked(true);
     } else if (!locked) {
       setRoomPin('');
-      sessionStorage.removeItem(`ahourai_pin_${roomId}`);
+      clearRoomPin(roomId);
       setIsUnlocked(true);
     }
   };
@@ -533,8 +626,8 @@ export function App() {
   // Unlocked successfully from lock screen
   const handleUnlocked = (pin: string) => {
     setRoomPin(pin);
-    sessionStorage.setItem(`ahourai_pin_${roomId}`, pin);
-    loadRoom(roomId, pin);
+    saveRoomPin(roomId, pin);
+    loadRoom(roomId, pin, false);
     showToast('اتاق با موفقیت بازگشایی شد', 'success');
   };
 
@@ -675,6 +768,7 @@ export function App() {
                 onSendFiles={handleSendFiles}
                 isUploading={isUploading}
                 uploadProgress={uploadProgress}
+                showToast={showToast}
               />
 
               {/* Categories Horizontal Tabs (Mobile & Quick access) */}
@@ -938,6 +1032,7 @@ export function App() {
         onClose={() => setIsRoomModalOpen(false)}
         currentRoomId={roomId}
         onSwitchRoom={handleSwitchRoom}
+        showToast={showToast}
       />
 
       <RoomLockModal

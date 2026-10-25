@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { toPersianDigits } from '../utils/helpers';
+import { toPersianDigits, copyToClipboard } from '../utils/helpers';
 
 interface QRCodeModalProps {
   isOpen: boolean;
@@ -24,9 +24,9 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
       ? `${window.location.origin}${window.location.pathname}?room=${roomId}`
       : `http://localhost:3000/?room=${roomId}`;
 
-  const handleCopyLink = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(currentUrl);
+  const handleCopyLink = async () => {
+    const ok = await copyToClipboard(currentUrl);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

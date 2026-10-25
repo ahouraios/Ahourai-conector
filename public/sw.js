@@ -1,9 +1,8 @@
 // Ahourai Link Service Worker for PWA
-const CACHE_NAME = 'ahourai-link-v3';
+const CACHE_NAME = 'ahourai-link-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
   '/logo.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -43,8 +42,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pass through all API and upload requests directly to the network
-  if (event.request.url.includes('/api/')) {
+  const url = new URL(event.request.url);
+
+  // Never intercept API routes, SSE streams, dynamic manifest, or share-target
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/share-target') ||
+    url.pathname === '/manifest.json' ||
+    event.request.headers.get('accept')?.includes('text/event-stream') ||
+    event.request.headers.has('range')
+  ) {
     return;
   }
 

@@ -10,6 +10,7 @@ interface QuickInputProps {
   onSendFiles: (files: File[], categoryId?: string, note?: string) => Promise<void>;
   isUploading: boolean;
   uploadProgress: number;
+  showToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export const QuickInput: React.FC<QuickInputProps> = ({
@@ -19,6 +20,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
   onSendFiles,
   isUploading,
   uploadProgress,
+  showToast,
 }) => {
   const [content, setContent] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -170,7 +172,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
   const startVoiceRecording = async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert('مرورگر شما از قابلیت ضبط صدا پشتیبانی نمی‌کند یا دسترسی میکروفون غیرفعال است.');
+        showToast?.('مرورگر شما از قابلیت ضبط صدا پشتیبانی نمی‌کند یا دسترسی میکروفون غیرفعال است.', 'error');
         return;
       }
 
@@ -230,7 +232,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
       }, 1000);
     } catch (err: any) {
       console.error('Microphone error:', err);
-      alert('دسترسی به میکروفون امکان‌پذیر نشد. لطفاً مجوز میکروفون را در مرورگر تأیید فرمایید.');
+      showToast?.('دسترسی به میکروفون امکان‌پذیر نشد. لطفاً مجوز میکروفون را در مرورگر تأیید فرمایید.', 'error');
     }
   };
 

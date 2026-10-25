@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { createCustomRoom } from '../utils/api';
-import { toPersianDigits } from '../utils/helpers';
+import { toPersianDigits, saveRoomPin } from '../utils/helpers';
 
 interface RoomSelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentRoomId: string;
   onSwitchRoom: (newRoomId: string, pin?: string) => void;
+  showToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export const RoomSelectorModal: React.FC<RoomSelectorModalProps> = ({
@@ -14,6 +15,7 @@ export const RoomSelectorModal: React.FC<RoomSelectorModalProps> = ({
   onClose,
   currentRoomId,
   onSwitchRoom,
+  showToast,
 }) => {
   const [activeTab, setActiveTab] = useState<'join' | 'temporary'>('join');
 
@@ -51,13 +53,13 @@ export const RoomSelectorModal: React.FC<RoomSelectorModalProps> = ({
 
       if (res.success) {
         if (tempPin.trim()) {
-          sessionStorage.setItem(`ahourai_pin_${cleanRoom}`, tempPin.trim());
+          saveRoomPin(cleanRoom, tempPin.trim());
         }
         onSwitchRoom(cleanRoom, tempPin.trim() || undefined);
         onClose();
       }
     } catch (err: any) {
-      alert(err.message || 'خطا در ساخت اتاق موقت');
+      showToast?.(err.message || 'خطا در ساخت اتاق موقت', 'error');
     } finally {
       setIsCreatingTemp(false);
     }

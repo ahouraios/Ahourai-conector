@@ -120,7 +120,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
 
           <div className="flex items-center gap-2">
             <a
-              href={fileUrl}
+              href={`${fileUrl}?download=1`}
               download={fileName}
               className="flex items-center gap-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-xl shadow-2xs transition active:scale-95 cursor-pointer"
               title="دانلود فایل اصلی"
@@ -215,7 +215,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 پیش‌نمایش آنلاین برای این پسوند فایل پشتیبانی نمی‌شود. برای مشاهده، لطفاً آن را دانلود کنید.
               </p>
               <a
-                href={fileUrl}
+                href={`${fileUrl}?download=1`}
                 download={fileName}
                 className="bg-[#00687a] hover:bg-[#005260] text-white px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
               >

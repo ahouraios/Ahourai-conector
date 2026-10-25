@@ -29,6 +29,28 @@ export async function fetchRoomState(
   throw new Error('خطا در دریافت اطلاعات اتاق');
 }
 
+export async function fetchRoomSync(
+  roomId: string
+): Promise<{
+  roomId: string;
+  lastUpdated: number;
+  itemCount: number;
+  isLocked: boolean;
+  retentionHours?: number;
+  expiresAt?: number;
+  isExpired?: boolean;
+} | null> {
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/sync?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function unlockRoom(
   roomId: string,
   pin: string
@@ -437,6 +459,10 @@ export function subscribeToRoom(
       };
 
       eventSource.addEventListener('connected', () => {
+        handlers.onStatusChange?.(true);
+      });
+
+      eventSource.addEventListener('ping', () => {
         handlers.onStatusChange?.(true);
       });
 

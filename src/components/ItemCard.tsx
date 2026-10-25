@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { SharedItem, Category } from '../types';
-import { formatBytes, formatTimeAgo, isRtlText } from '../utils/helpers';
+import { formatBytes, formatTimeAgo, isRtlText, copyToClipboard } from '../utils/helpers';
 import { MarkdownRenderer } from '../utils/markdown';
 
 interface ItemCardProps {
@@ -39,18 +39,18 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  const handleCopyText = (text: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
+  const handleCopyText = async (text: string) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
   };
 
-  const handleCopyDirectFileLink = (fileUrl: string) => {
-    if (navigator.clipboard) {
-      const fullUrl = `${window.location.origin}${fileUrl}`;
-      navigator.clipboard.writeText(fullUrl);
+  const handleCopyDirectFileLink = async (fileUrl: string) => {
+    const fullUrl = `${window.location.origin}${fileUrl}`;
+    const ok = await copyToClipboard(fullUrl);
+    if (ok) {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }
@@ -594,7 +594,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               {/* Direct download button */}
               {item.fileUrl && (
                 <a
-                  href={item.fileUrl}
+                  href={`${item.fileUrl}?download=1`}
                   download={item.fileName || 'download'}
                   className="p-2 text-slate-500 hover:text-indigo-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                   title="دانلود مستقیم فایل"
