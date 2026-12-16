@@ -1,44 +1,77 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --breakpoint-xs: 24rem;
+}
 
 @layer base {
   :root {
     /* Default Theme: Ahourai Ocean (Azure & Indigo) */
-    --brand-primary: #0284c7; /* Sky 600 */
-    --brand-accent: #4f46e5;  /* Indigo 600 */
-    --canvas-bg: #f8fafc;     /* Slate 50 */
+    --brand-primary: #0284c7;
+    --brand-accent: #4f46e5;
+    --canvas-bg: #f6f8fb;
     --surface-card: #ffffff;
+    --surface-subtle: #f8fafc;
+    --surface-hover: #f1f5f9;
     --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
     --border-subtle: #e2e8f0;
+    --border-inner: #e2e8f0;
+    --skeleton-base: #e2e8f0;
+    --skeleton-highlight: #f8fafc;
   }
 
   /* Gold Theme */
   html[data-theme='gold'] {
-    --brand-primary: #d97706; /* Amber 600 */
-    --brand-accent: #b45309;  /* Amber 700 */
-    --canvas-bg: #fefce8;     /* Warm Amber/Yellow 50 */
+    --brand-primary: #d97706;
+    --brand-accent: #b45309;
+    --canvas-bg: #fefce8;
     --surface-card: #ffffff;
-    --text-primary: #1c1917;  /* Stone 900 */
-    --border-subtle: #fef08a;
+    --surface-subtle: #fef9c3;
+    --surface-hover: #fef08a;
+    --text-primary: #1c1917;
+    --text-secondary: #44403c;
+    --text-muted: #78716c;
+    --border-subtle: #fde68a;
+    --border-inner: #f3e8c0;
+    --skeleton-base: #f5ebc4;
+    --skeleton-highlight: #fefce8;
   }
 
   /* Emerald Theme */
   html[data-theme='emerald'] {
-    --brand-primary: #059669; /* Emerald 600 */
-    --brand-accent: #0d9488;  /* Teal 600 */
-    --canvas-bg: #f0fdf4;     /* Mint/Emerald 50 */
+    --brand-primary: #059669;
+    --brand-accent: #0d9488;
+    --canvas-bg: #f0fdf4;
     --surface-card: #ffffff;
+    --surface-subtle: #ecfdf5;
+    --surface-hover: #d1fae5;
     --text-primary: #064e3b;
+    --text-secondary: #1e463a;
+    --text-muted: #4b7265;
     --border-subtle: #bbf7d0;
+    --border-inner: #d1fae5;
+    --skeleton-base: #d1fae5;
+    --skeleton-highlight: #f0fdf4;
   }
 
   /* Dark Theme */
   html[data-theme='dark'] {
     --brand-primary: #38bdf8;
     --brand-accent: #818cf8;
-    --canvas-bg: #090d16;     /* Slate 950 */
+    --canvas-bg: #0b1120;
     --surface-card: #111827;
+    --surface-subtle: #1a2335;
+    --surface-hover: #243047;
     --text-primary: #f1f5f9;
-    --border-subtle: #1e293b;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border-subtle: #243047;
+    --border-inner: #29354d;
+    --skeleton-base: #1e293b;
+    --skeleton-highlight: #334155;
     color-scheme: dark;
   }
 
@@ -46,16 +79,27 @@
   html[data-theme='minimal'] {
     --brand-primary: #475569;
     --brand-accent: #334155;
-    --canvas-bg: #ffffff;
-    --surface-card: #fafafa;
+    --canvas-bg: #fafafa;
+    --surface-card: #ffffff;
+    --surface-subtle: #f4f4f5;
+    --surface-hover: #e4e4e7;
     --text-primary: #18181b;
+    --text-secondary: #3f3f46;
+    --text-muted: #71717a;
     --border-subtle: #e4e4e7;
+    --border-inner: #e4e4e7;
+    --skeleton-base: #e4e4e7;
+    --skeleton-highlight: #f4f4f5;
   }
 
   * {
     font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "ss01", "ss02";
     box-sizing: border-box;
+  }
+
+  html {
+    font-size: 14px;
   }
 
   html, body {
@@ -82,7 +126,7 @@
 }
 
 .material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 24;
+  font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 20;
   vertical-align: middle;
   line-height: 1;
 }
@@ -97,10 +141,46 @@
   text-align: right !important;
 }
 
-/* Custom modern scrollbars */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Shimmer animation for professional skeleton loading */
+@keyframes ahourai-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base) 25%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: ahourai-shimmer 1.5s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: var(--skeleton-base);
+  }
+}
+
+/* Custom subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Category } from '../types';
-import { isValidUrl, isMobileDevice, toPersianDigits, formatBytes } from '../utils/helpers';
+import { isValidUrl, toPersianDigits, formatBytes } from '../utils/helpers';
 import { MarkdownRenderer } from '../utils/markdown';
 
 interface QuickInputProps {
@@ -10,7 +10,6 @@ interface QuickInputProps {
   onSendFiles: (files: File[], categoryId?: string, note?: string) => Promise<void>;
   isUploading: boolean;
   uploadProgress: number;
-  showToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export const QuickInput: React.FC<QuickInputProps> = ({
@@ -20,7 +19,6 @@ export const QuickInput: React.FC<QuickInputProps> = ({
   onSendFiles,
   isUploading,
   uploadProgress,
-  showToast,
 }) => {
   const [content, setContent] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -42,7 +40,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioStreamRef = useRef<MediaStream | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -82,7 +80,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
     }
   }, [selectedCategoryId]);
 
-  // Clean Markdown formatter: Never inserts dummy text placeholders!
+  // Clean Markdown formatter: Never inserts dummy text placeholders
   const applyMarkdownFormat = (
     type: 'bold' | 'italic' | 'h1' | 'h2' | 'checklist' | 'numbered' | 'bullet' | 'code' | 'quote' | 'link'
   ) => {
@@ -102,7 +100,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           cursorOffset = replacement.length;
         } else {
           replacement = `****`;
-          cursorOffset = 2; // place cursor inside **|**
+          cursorOffset = 2;
         }
         break;
       case 'italic':
@@ -111,7 +109,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           cursorOffset = replacement.length;
         } else {
           replacement = `**`;
-          cursorOffset = 1; // place cursor inside *|*
+          cursorOffset = 1;
         }
         break;
       case 'h1':
@@ -140,7 +138,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           cursorOffset = replacement.length;
         } else {
           replacement = `\`\`\`\n\n\`\`\``;
-          cursorOffset = 4; // cursor inside the code block
+          cursorOffset = 4;
         }
         break;
       case 'quote':
@@ -153,7 +151,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           cursorOffset = replacement.length - 1;
         } else {
           replacement = `[](https://)`;
-          cursorOffset = 1; // cursor inside the brackets
+          cursorOffset = 1;
         }
         break;
     }
@@ -172,7 +170,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
   const startVoiceRecording = async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast?.('مرورگر شما از قابلیت ضبط صدا پشتیبانی نمی‌کند یا دسترسی میکروفون غیرفعال است.', 'error');
+        alert('مرورگر شما از قابلیت ضبط صدا پشتیبانی نمی‌کند یا دسترسی میکروفون غیرفعال است.');
         return;
       }
 
@@ -230,9 +228,9 @@ export const QuickInput: React.FC<QuickInputProps> = ({
       recordingTimerRef.current = setInterval(() => {
         setRecordingDuration((prev) => prev + 1);
       }, 1000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Microphone error:', err);
-      showToast?.('دسترسی به میکروفون امکان‌پذیر نشد. لطفاً مجوز میکروفون را در مرورگر تأیید فرمایید.', 'error');
+      alert('دسترسی به میکروفون امکان‌پذیر نشد. لطفاً مجوز میکروفون را در مرورگر تأیید فرمایید.');
     }
   };
 
@@ -335,7 +333,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
       setContent('');
       setIsPreviewMode(false);
       if (textareaRef.current) {
-        textareaRef.current.style.height = '6rem';
+        textareaRef.current.style.height = '5.5rem';
       }
     } finally {
       setIsSubmitting(false);
@@ -344,7 +342,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter') {
-      // Enter key strictly adds a new line. Never submit on Enter!
+      // Enter key strictly adds a new line. Never submit on Enter.
       e.stopPropagation();
     }
   };
@@ -395,20 +393,20 @@ export const QuickInput: React.FC<QuickInputProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all duration-200 relative shadow-sm hover:shadow-md ${
+      className={`bg-[var(--surface-card)] rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 relative shadow-2xs ${
         isDragging
-          ? 'border-indigo-500 ring-4 ring-indigo-500/10 bg-indigo-50/40'
-          : 'border-slate-200/90'
+          ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/40 dark:bg-indigo-950/30'
+          : 'border-[var(--border-subtle)]'
       }`}
     >
       {/* Upload progress overlay */}
       {isUploading && (
-        <div className="absolute inset-0 bg-white/95 backdrop-blur-xs rounded-2xl z-20 flex flex-col items-center justify-center p-6 gap-3">
-          <div className="flex items-center gap-2 text-indigo-600 font-bold text-sm">
-            <span className="material-symbols-outlined animate-spin text-xl">sync</span>
+        <div className="absolute inset-0 bg-[var(--surface-card)]/95 backdrop-blur-xs rounded-2xl z-20 flex flex-col items-center justify-center p-5 gap-2.5 border border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-300 font-bold text-xs">
+            <span className="material-symbols-outlined animate-spin text-lg">sync</span>
             <span>در حال ارسال به فضای ابری هاست... ({toPersianDigits(uploadProgress)}%)</span>
           </div>
-          <div className="w-full max-w-xs bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
+          <div className="w-full max-w-xs bg-[var(--surface-subtle)] rounded-full h-2 overflow-hidden border border-[var(--border-inner)]">
             <div
               className="bg-gradient-to-r from-sky-500 to-indigo-600 h-full transition-all duration-200 rounded-full"
               style={{ width: `${uploadProgress}%` }}
@@ -418,30 +416,29 @@ export const QuickInput: React.FC<QuickInputProps> = ({
       )}
 
       {/* Quick Input Header */}
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+      <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600">
-            <span className="material-symbols-outlined text-lg">edit_note</span>
+          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+            <span className="material-symbols-outlined text-[15px]">edit_note</span>
           </span>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900">
+          <h2 className="text-xs sm:text-[13px] font-bold text-[var(--text-primary)]">
             ورودی و اشتراک‌گذاری سریع
           </h2>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Preview Toggle Button */}
+        <div className="flex items-center gap-1.5 flex-wrap">
           {content.trim() && (
             <button
               type="button"
               onClick={() => setIsPreviewMode(!isPreviewMode)}
-              className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-xl border transition cursor-pointer ${
+              className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-xl border transition cursor-pointer ${
                 isPreviewMode
                   ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-inner)] hover:bg-[var(--surface-hover)]'
               }`}
               title="پیش‌نمایش زنده قالب‌بندی متنی Markdown"
             >
-              <span className="material-symbols-outlined text-xs">
+              <span className="material-symbols-outlined text-[13px]">
                 {isPreviewMode ? 'edit' : 'visibility'}
               </span>
               <span>{isPreviewMode ? 'ویرایش متن' : 'پیش‌نمایش زنده'}</span>
@@ -449,19 +446,19 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           )}
 
           {selectedFiles.length > 0 ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200/60">
-              <span className="material-symbols-outlined text-xs">attach_file</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/70 px-2 py-0.5 rounded-full border border-indigo-200/80 dark:border-indigo-700/80">
+              <span className="material-symbols-outlined text-[12px]">attach_file</span>
               <span>{toPersianDigits(selectedFiles.length)} فایل پیوست شد</span>
             </span>
           ) : content.trim() ? (
             <span
-              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+              className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                 isUrl
-                  ? 'text-sky-700 bg-sky-50 border-sky-200/60'
-                  : 'text-emerald-700 bg-emerald-50 border-emerald-200/60'
+                  ? 'text-sky-700 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 border-sky-200/80 dark:border-sky-700/80'
+                  : 'text-emerald-700 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/80 dark:border-emerald-700/80'
               }`}
             >
-              <span className="material-symbols-outlined text-xs">
+              <span className="material-symbols-outlined text-[12px]">
                 {isUrl ? 'link' : 'text_fields'}
               </span>
               <span>{isUrl ? 'تشخیص: پیوند' : 'یادداشت متنی'}</span>
@@ -472,7 +469,7 @@ export const QuickInput: React.FC<QuickInputProps> = ({
           <select
             value={activeCategoryId || ''}
             onChange={(e) => setActiveCategoryId(e.target.value || undefined)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 cursor-pointer transition shadow-2xs"
+            className="bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-2 py-1 text-[11px] text-[var(--text-primary)] font-medium focus:outline-none focus:border-indigo-500 cursor-pointer transition"
           >
             <option value="">دسته‌بندی (پیش‌فرض)</option>
             {categories.map((c) => (
@@ -484,132 +481,134 @@ export const QuickInput: React.FC<QuickInputProps> = ({
         </div>
       </div>
 
-      {/* Markdown Formatting Inline Dropdown (Clean, elegant, non-popup on mobile) */}
+      {/* Markdown Formatting Inline Dropdown */}
       {!isPreviewMode && (
-        <div className="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-100 text-slate-600">
+        <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-inner)] text-[var(--text-secondary)]">
           <div className="relative" ref={formatMenuRef}>
             <button
               type="button"
               onClick={() => setIsFormatMenuOpen(!isFormatMenuOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 rounded-xl border border-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] rounded-xl border border-[var(--border-inner)] transition-all cursor-pointer active:scale-95"
               title="قالب‌بندی متن (Markdown)"
             >
-              <span className="material-symbols-outlined text-sm text-indigo-600">format_paint</span>
+              <span className="material-symbols-outlined text-[14px] text-indigo-600 dark:text-indigo-400">
+                format_paint
+              </span>
               <span>قالب‌بندی متن</span>
-              <span className="material-symbols-outlined text-xs text-slate-400">
+              <span className="material-symbols-outlined text-[13px] text-[var(--text-muted)]">
                 {isFormatMenuOpen ? 'expand_less' : 'expand_more'}
               </span>
             </button>
 
-            {/* Inline Dropdown (Anchored directly under button, never full-screen popup) */}
+            {/* Inline Dropdown */}
             {isFormatMenuOpen && (
-              <div className="absolute top-full right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 grid grid-cols-2 gap-1 animate-in fade-in zoom-in-95">
+              <div className="absolute top-full right-0 mt-1.5 w-56 bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl shadow-xl p-1.5 z-30 grid grid-cols-2 gap-1">
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('bold')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-bold transition cursor-pointer text-right"
                   title="متن بولد"
                 >
-                  <span className="w-5 text-center font-extrabold text-indigo-600">B</span>
-                  <span>بولد (پررنگ)</span>
+                  <span className="w-4 text-center font-extrabold text-indigo-600 dark:text-indigo-300">B</span>
+                  <span>بولد</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('italic')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs italic transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] italic transition cursor-pointer text-right"
                   title="متن مورب"
                 >
-                  <span className="w-5 text-center font-serif italic text-indigo-600">I</span>
+                  <span className="w-4 text-center font-serif italic text-indigo-600 dark:text-indigo-300">I</span>
                   <span>مورب</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('h1')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-bold transition cursor-pointer text-right"
                   title="تیتر بزرگ"
                 >
-                  <span className="w-5 text-center text-[11px] font-mono font-black text-indigo-600">H1</span>
+                  <span className="w-4 text-center text-[10px] font-mono font-black text-indigo-600 dark:text-indigo-300">H1</span>
                   <span>تیتر اصلی</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('h2')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-bold transition cursor-pointer text-right"
                   title="زیرتیتر"
                 >
-                  <span className="w-5 text-center text-[11px] font-mono font-black text-indigo-600">H2</span>
+                  <span className="w-4 text-center text-[10px] font-mono font-black text-indigo-600 dark:text-indigo-300">H2</span>
                   <span>زیرتیتر</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('checklist')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="چک‌لیست کاری"
                 >
-                  <span className="material-symbols-outlined text-sm text-emerald-600 w-5 text-center">check_box</span>
+                  <span className="material-symbols-outlined text-[14px] text-emerald-600 dark:text-emerald-400 w-4 text-center">check_box</span>
                   <span>چک‌لیست</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('numbered')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="لیست شماره‌دار"
                 >
-                  <span className="material-symbols-outlined text-sm text-indigo-600 w-5 text-center">format_list_numbered</span>
+                  <span className="material-symbols-outlined text-[14px] text-indigo-600 dark:text-indigo-300 w-4 text-center">format_list_numbered</span>
                   <span>شماره‌دار</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('bullet')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="لیست بالت‌دار"
                 >
-                  <span className="material-symbols-outlined text-sm text-indigo-600 w-5 text-center">format_list_bulleted</span>
+                  <span className="material-symbols-outlined text-[14px] text-indigo-600 dark:text-indigo-300 w-4 text-center">format_list_bulleted</span>
                   <span>لیست بالت</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('code')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="بلوک کد"
                 >
-                  <span className="material-symbols-outlined text-sm text-slate-700 w-5 text-center">code</span>
+                  <span className="material-symbols-outlined text-[14px] text-[var(--text-secondary)] w-4 text-center">code</span>
                   <span>کد نویسی</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('quote')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="نقل قول"
                 >
-                  <span className="material-symbols-outlined text-sm text-amber-600 w-5 text-center">format_quote</span>
+                  <span className="material-symbols-outlined text-[14px] text-amber-600 dark:text-amber-400 w-4 text-center">format_quote</span>
                   <span>نقل‌قول</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyMarkdownFormat('link')}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer text-right"
+                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11px] font-medium transition cursor-pointer text-right"
                   title="پیوند"
                 >
-                  <span className="material-symbols-outlined text-sm text-sky-600 w-5 text-center">link</span>
+                  <span className="material-symbols-outlined text-[14px] text-sky-600 dark:text-sky-400 w-4 text-center">link</span>
                   <span>پیوند وب</span>
                 </button>
               </div>
             )}
           </div>
 
-          <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+          <span className="text-[10px] text-[var(--text-muted)] font-medium hidden sm:inline">
             کلید Enter به خط بعدی می‌رود؛ ارسال با دکمه «ارسال سریع»
           </span>
         </div>
       )}
 
       {/* Text Area or Live Preview */}
-      <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-3">
+      <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-2.5">
         {isPreviewMode ? (
-          <div className="w-full bg-slate-50/70 border border-indigo-200 rounded-xl p-3.5 text-sm min-h-24 max-h-56 overflow-y-auto shadow-inner">
-            <div className="text-[11px] font-bold text-indigo-700 mb-2 pb-1 border-b border-indigo-100 flex items-center gap-1">
-              <span className="material-symbols-outlined text-xs">preview</span>
+          <div className="w-full bg-[var(--surface-subtle)] border border-indigo-300 dark:border-indigo-700/80 rounded-xl p-3 text-xs min-h-22 max-h-56 overflow-y-auto">
+            <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 mb-2 pb-1 border-b border-[var(--border-inner)] flex items-center gap-1">
+              <span className="material-symbols-outlined text-[13px]">preview</span>
               <span>پیش‌نمایش محتوا:</span>
             </div>
             <MarkdownRenderer content={content} />
@@ -624,30 +623,30 @@ export const QuickInput: React.FC<QuickInputProps> = ({
             placeholder={
               selectedFiles.length > 0
                 ? 'توضیحات یا یادداشت همراه با فایل‌ها را بنویسید (اختیاری)...'
-                : 'متن، لینک یا یادداشت بلند با فرمت Markdown (تیترها، چک‌لیست‌ها، کدها) را وارد کنید...'
+                : 'متن، لینک یا یادداشت با فرمت Markdown (تیترها، چک‌لیست‌ها، کدها) را وارد کنید...'
             }
-            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 text-sm focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/10 placeholder-slate-400 resize-none h-24 leading-relaxed text-slate-800 transition shadow-inner font-sans"
+            className="w-full bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl p-3 text-xs sm:text-[13px] focus:outline-none focus:border-indigo-500 focus:bg-[var(--surface-card)] focus:ring-2 focus:ring-indigo-500/15 placeholder-[var(--text-muted)] resize-none h-22 leading-relaxed text-[var(--text-primary)] transition font-sans"
           />
         )}
 
-        {/* Selected Files Staging List (Chips) */}
+        {/* Selected Files Staging List */}
         {selectedFiles.length > 0 && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
-              <span className="flex items-center gap-1.5 text-indigo-700">
-                <span className="material-symbols-outlined text-sm">attachment</span>
+          <div className="bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl p-2.5 flex flex-col gap-2">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] font-semibold px-1">
+              <span className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                <span className="material-symbols-outlined text-[14px]">attachment</span>
                 <span>فایل‌های آماده ارسال ({toPersianDigits(selectedFiles.length)})</span>
               </span>
               <span className="font-mono tabular-nums">{formatBytes(totalFilesSize)}</span>
             </div>
 
-            <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pl-1">
               {selectedFiles.map((file, idx) => (
                 <div
                   key={`${file.name}-${idx}`}
-                  className="flex items-center gap-2 bg-white border border-slate-200/90 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 shadow-2xs group hover:border-indigo-300 transition"
+                  className="flex items-center gap-1.5 bg-[var(--surface-card)] border border-[var(--border-inner)] rounded-xl px-2.5 py-1 text-[11px] text-[var(--text-primary)] group hover:border-indigo-400 transition"
                 >
-                  <span className="material-symbols-outlined text-sm text-indigo-500">
+                  <span className="material-symbols-outlined text-[14px] text-indigo-500 dark:text-indigo-400">
                     {file.type.startsWith('image/')
                       ? 'image'
                       : file.type.startsWith('video/')
@@ -659,14 +658,14 @@ export const QuickInput: React.FC<QuickInputProps> = ({
                   <span className="font-semibold max-w-[140px] sm:max-w-[200px] truncate ltr-text" dir="ltr">
                     {file.name}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-mono tabular-nums">({formatBytes(file.size)})</span>
+                  <span className="text-[10px] text-[var(--text-muted)] font-mono tabular-nums">({formatBytes(file.size)})</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveFile(idx)}
-                    className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition cursor-pointer"
+                    className="text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 p-0.5 rounded transition cursor-pointer"
                     title="حذف از لیست"
                   >
-                    <span className="material-symbols-outlined text-sm">close</span>
+                    <span className="material-symbols-outlined text-[13px]">close</span>
                   </button>
                 </div>
               ))}
@@ -676,22 +675,22 @@ export const QuickInput: React.FC<QuickInputProps> = ({
 
         {/* Voice Recording Live Bar */}
         {isRecording && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex items-center justify-between gap-3 animate-pulse shadow-sm">
-            <div className="flex items-center gap-3">
-              <span className="flex h-3 w-3 relative">
+          <div className="bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 rounded-xl p-3 flex items-center justify-between gap-2.5 animate-pulse">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-2.5 w-2.5 relative">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-600"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
               </span>
-              <span className="text-xs font-bold text-rose-700 font-mono tabular-nums">
+              <span className="text-[11px] font-bold text-rose-700 dark:text-rose-200 font-mono tabular-nums">
                 {formatTimer(recordingDuration)}
               </span>
-              <span className="text-xs font-bold text-rose-900 hidden sm:inline">
+              <span className="text-[11px] font-bold text-rose-900 dark:text-rose-100 hidden sm:inline">
                 {isRecordingPaused ? 'ضبط صدا متوقف شده است' : 'در حال ضبط پیام صوتی...'}
               </span>
             </div>
 
             {/* Simulated Voice Equalizer bars */}
-            <div className="flex items-center gap-1 h-5">
+            <div className="flex items-center gap-1 h-4">
               {[40, 75, 100, 60, 90, 45, 80, 100, 65, 30].map((h, i) => (
                 <div
                   key={i}
@@ -705,31 +704,31 @@ export const QuickInput: React.FC<QuickInputProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={isRecordingPaused ? resumeVoiceRecording : pauseVoiceRecording}
-                className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/70 hover:bg-rose-200 text-rose-800 dark:text-rose-100 border border-rose-200/80 dark:border-rose-700 transition cursor-pointer"
                 title={isRecordingPaused ? 'ادامه ضبط' : 'مکث'}
               >
-                <span className="material-symbols-outlined text-sm">
+                <span className="material-symbols-outlined text-[14px]">
                   {isRecordingPaused ? 'play_arrow' : 'pause'}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={cancelVoiceRecording}
-                className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/70 hover:bg-rose-200 text-rose-800 dark:text-rose-100 border border-rose-200/80 dark:border-rose-700 transition cursor-pointer"
                 title="حذف و لغو ضبط"
               >
-                <span className="material-symbols-outlined text-sm">delete</span>
+                <span className="material-symbols-outlined text-[14px]">delete</span>
               </button>
               <button
                 type="button"
                 onClick={stopVoiceRecording}
-                className="flex items-center gap-1 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg shadow-xs transition cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2.5 py-1 rounded-lg transition cursor-pointer"
               >
-                <span className="material-symbols-outlined text-sm">check</span>
+                <span className="material-symbols-outlined text-[14px]">check</span>
                 <span>تکمیل</span>
               </button>
             </div>
@@ -738,44 +737,44 @@ export const QuickInput: React.FC<QuickInputProps> = ({
 
         {/* Recorded Audio Preview Ready to attach */}
         {recordedAudioUrl && !isRecording && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                <span className="material-symbols-outlined text-lg">mic</span>
+          <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[16px]">mic</span>
               </div>
               <div className="overflow-hidden">
-                <div className="text-xs font-bold text-emerald-950">پیام صوتی ضبط شده آماده ارسال</div>
-                <div className="text-[11px] text-emerald-700 font-mono tabular-nums">
+                <div className="text-[11px] font-bold text-emerald-950 dark:text-emerald-100">پیام صوتی ضبط شده آماده ارسال</div>
+                <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-mono tabular-nums">
                   {formatTimer(recordingDuration)} ({formatBytes(recordedAudioBlob?.size || 0)})
                 </div>
               </div>
             </div>
 
-            <audio src={recordedAudioUrl} controls className="h-8 w-full sm:w-56" />
+            <audio src={recordedAudioUrl} controls className="h-8 w-full sm:w-52" />
 
             <div className="flex items-center gap-2 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={cancelVoiceRecording}
-                className="text-xs text-rose-600 hover:underline px-2 py-1 font-bold cursor-pointer"
+                className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline px-2 py-1 font-bold cursor-pointer"
               >
                 حذف صدا
               </button>
               <button
                 type="button"
                 onClick={handleAttachRecordedAudio}
-                className="flex items-center gap-1 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 rounded-xl shadow-xs transition cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-xl transition cursor-pointer"
               >
-                <span className="material-symbols-outlined text-sm">add</span>
+                <span className="material-symbols-outlined text-[14px]">add</span>
                 <span>افزودن به لیست ارسال</span>
               </button>
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
+        <div className="flex items-center justify-between pt-0.5 flex-wrap gap-2">
           {/* File attachment & Mic buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <input
               type="file"
               ref={fileInputRef}
@@ -786,9 +785,9 @@ export const QuickInput: React.FC<QuickInputProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-600 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
+              className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-primary)] hover:text-indigo-600 dark:hover:text-indigo-300 px-3 py-1.5 rounded-xl border border-[var(--border-inner)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] transition-all cursor-pointer"
             >
-              <span className="material-symbols-outlined text-base text-indigo-500">attach_file</span>
+              <span className="material-symbols-outlined text-[15px] text-indigo-500 dark:text-indigo-400">attach_file</span>
               <span>{selectedFiles.length > 0 ? 'افزودن فایل بیشتر' : 'پیوست فایل'}</span>
             </button>
 
@@ -796,14 +795,16 @@ export const QuickInput: React.FC<QuickInputProps> = ({
             <button
               type="button"
               onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
-              className={`flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl border transition-all cursor-pointer shadow-2xs ${
+              className={`flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all cursor-pointer ${
                 isRecording
                   ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
-                  : 'text-slate-700 hover:text-rose-600 border-slate-200 bg-slate-50 hover:bg-slate-100'
+                  : 'text-[var(--text-primary)] hover:text-rose-600 dark:hover:text-rose-300 border-[var(--border-inner)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)]'
               }`}
               title="ضبط صدای مستقیم از میکروفون گوشی یا سیستم"
             >
-              <span className={`material-symbols-outlined text-base ${isRecording ? 'text-white' : 'text-rose-500'}`}>mic</span>
+              <span className={`material-symbols-outlined text-[15px] ${isRecording ? 'text-white' : 'text-rose-500 dark:text-rose-400'}`}>
+                mic
+              </span>
               <span>{isRecording ? 'پایان ضبط' : 'ضبط صدا'}</span>
             </button>
 
@@ -814,21 +815,21 @@ export const QuickInput: React.FC<QuickInputProps> = ({
                   setSelectedFiles([]);
                   if (fileInputRef.current) fileInputRef.current.value = '';
                 }}
-                className="text-xs text-rose-600 hover:underline px-2 py-1 font-semibold cursor-pointer"
+                className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline px-2 py-1 font-semibold cursor-pointer"
               >
                 لغو همه فایل‌ها
               </button>
             )}
           </div>
 
-          {/* Submit button: Strictly sends only when clicked! */}
+          {/* Submit button */}
           <button
             type="button"
             onClick={() => handleSubmit()}
             disabled={(!content.trim() && selectedFiles.length === 0) || isSubmitting || isUploading || isRecording}
-            className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 hover:from-sky-700 hover:to-indigo-800 px-5 sm:px-6 py-2 sm:py-2.5 rounded-xl transition-all shadow-sm hover:shadow active:scale-95 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-white bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 hover:from-sky-700 hover:to-indigo-800 px-4 sm:px-5 py-2 rounded-xl border border-indigo-700/40 transition-all shadow-2xs active:scale-95 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
           >
-            <span className="material-symbols-outlined text-base">send</span>
+            <span className="material-symbols-outlined text-[15px]">send</span>
             <span>
               {selectedFiles.length > 0
                 ? `ارسال ${toPersianDigits(selectedFiles.length)} فایل${content.trim() ? ' با یادداشت' : ''}`

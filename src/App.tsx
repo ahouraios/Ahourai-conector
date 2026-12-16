@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { SideNav } from './components/SideNav';
 import { QuickInput } from './components/QuickInput';
@@ -6,6 +6,7 @@ import { CategoryTabs } from './components/CategoryTabs';
 import { CategoryManagerModal } from './components/CategoryManagerModal';
 import { ItemCard } from './components/ItemCard';
 import { EmptyState } from './components/EmptyState';
+import { FeedSkeleton } from './components/SkeletonLoader';
 import { QRCodeModal } from './components/QRCodeModal';
 import { RoomSelectorModal } from './components/RoomSelectorModal';
 import { RoomLockModal } from './components/RoomLockModal';
@@ -20,7 +21,6 @@ import { BatchActionBar } from './components/BatchActionBar';
 import { SharedItem, Category, FilterType, AppTheme } from './types';
 import {
   fetchRoomState,
-  fetchRoomSync,
   createItem,
   updateRoomItem,
   uploadFilesWithProgress,
@@ -33,13 +33,7 @@ import {
   downloadRoomBackup,
 } from './utils/api';
 import { playNotificationSound, playSuccessSound } from './utils/audio';
-import {
-  isMobileDevice,
-  toPersianDigits,
-  getSavedRoomPin,
-  saveRoomPin,
-  clearRoomPin,
-} from './utils/helpers';
+import { isMobileDevice, toPersianDigits } from './utils/helpers';
 
 export function App() {
   // Room state
@@ -58,8 +52,8 @@ export function App() {
   const [roomPin, setRoomPin] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
-      const r = (urlParams.get('room') || '1000').trim().toLowerCase();
-      return getSavedRoomPin(r);
+      const r = urlParams.get('room') || '1000';
+      return sessionStorage.getItem(`ahourai_pin_${r}`) || '';
     }
     return '';
   });
@@ -135,8 +129,6 @@ export function App() {
 
   const fileInputHiddenRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const lastUpdatedRef = useRef<number>(0);
-  const itemCountRef = useRef<number>(0);
 
   // Keyboard shortcut: Ctrl+K or / to quickly jump to search input
   useEffect(() => {
@@ -221,9 +213,9 @@ export function App() {
     document.title = newName;
   };
 
-  // Load Room Data from API (supports initial load and silent background sync)
-  const loadRoom = useCallback(async (targetRoom: string, targetPin?: string, silent = false) => {
-    if (!silent) setIsLoading(true);
+  // Load Room Data from API
+  const loadRoom = useCallback(async (targetRoom: string, targetPin?: string) => {
+    setIsLoading(true);
     try {
       const res = await fetchRoomState(targetRoom, targetPin);
       if (res.isExpired) {
@@ -236,107 +228,38 @@ export function App() {
       setIsTemporary(Boolean(res.isTemporary));
       setExpiresAt(res.expiresAt);
       setCategories(res.categories || []);
-      setItems((prev) => {
-        const nextItems = res.items || [];
-        if (silent && nextItems.length > prev.length && prev.length > 0) {
-          playNotificationSound();
-        }
-        itemCountRef.current = nextItems.length;
-        return nextItems;
-      });
+      setItems(res.items || []);
       setRetentionHours(res.retentionHours || 0);
-      if (res.lastUpdated) {
-        lastUpdatedRef.current = res.lastUpdated;
-      }
       setIsConnected(true);
     } catch (err: any) {
       console.error('Failed to load room:', err);
       setIsConnected(false);
-      if (!silent) {
-        const msg = err?.message && !err.message.includes('Failed to fetch') 
-          ? err.message 
-          : 'در حال برقراری ارتباط با سرور...';
-        showToast(msg, 'error');
-      }
+      const msg = err?.message && !err.message.includes('Failed to fetch') 
+        ? err.message 
+        : 'در حال برقراری ارتباط با سرور...';
+      showToast(msg, 'error');
     } finally {
-      if (!silent) setIsLoading(false);
+      setIsLoading(false);
     }
   }, []);
 
   // Initial and Room Switch Loading
   useEffect(() => {
-    lastUpdatedRef.current = 0;
-    loadRoom(roomId, roomPin, false);
+    loadRoom(roomId, roomPin);
     setSelectedItemIds([]);
   }, [roomId, loadRoom, roomPin]);
-
-  // Hybrid Background Delta Sync & Focus/Online Recovery (Ensures instant sync even if host proxy buffers SSE)
-  useEffect(() => {
-    let isChecking = false;
-
-    const checkSync = async () => {
-      if (isChecking || (typeof document !== 'undefined' && document.hidden)) return;
-      isChecking = true;
-      try {
-        const syncData = await fetchRoomSync(roomId);
-        if (!syncData) return;
-
-        if (syncData.isExpired) {
-          showToast('زمان این اتاق موقت به پایان رسیده و پاکسازی شد', 'error');
-          setRoomId('1000');
-          return;
-        }
-
-        setIsConnected(true);
-
-        const serverChanged =
-          (syncData.lastUpdated && syncData.lastUpdated > lastUpdatedRef.current) ||
-          syncData.itemCount !== itemCountRef.current;
-
-        if (serverChanged) {
-          lastUpdatedRef.current = syncData.lastUpdated;
-          await loadRoom(roomId, roomPin, true);
-        }
-      } finally {
-        isChecking = false;
-      }
-    };
-
-    const interval = setInterval(checkSync, 4000);
-
-    const handleVisibilityOrFocus = () => {
-      if (!document.hidden) {
-        checkSync();
-      }
-    };
-
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    window.addEventListener('online', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      window.removeEventListener('online', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-    };
-  }, [roomId, roomPin, loadRoom]);
 
   // Server-Sent Events (SSE) Real-Time Subscription
   useEffect(() => {
     const unsub = subscribeToRoom(roomId, {
       onItemAdded: (data) => {
-        lastUpdatedRef.current = Date.now();
         setItems((prev) => {
           if (prev.some((it) => it.id === data.id)) return prev;
-          const next = [data, ...prev];
-          itemCountRef.current = next.length;
-          return next;
+          return [data, ...prev];
         });
         playNotificationSound();
       },
       onItemUpdated: (updatedItem) => {
-        lastUpdatedRef.current = Date.now();
         setItems((prev) =>
           prev.map((it) => (it.id === updatedItem.id ? updatedItem : it))
         );
@@ -346,25 +269,14 @@ export function App() {
         setRoomId('1000');
       },
       onItemDeleted: (id) => {
-        lastUpdatedRef.current = Date.now();
-        setItems((prev) => {
-          const next = prev.filter((it) => it.id !== id);
-          itemCountRef.current = next.length;
-          return next;
-        });
+        setItems((prev) => prev.filter((it) => it.id !== id));
         setSelectedItemIds((prev) => prev.filter((i) => i !== id));
       },
       onItemsBatchDeleted: (deletedIds) => {
-        lastUpdatedRef.current = Date.now();
-        setItems((prev) => {
-          const next = prev.filter((it) => !deletedIds.includes(it.id));
-          itemCountRef.current = next.length;
-          return next;
-        });
+        setItems((prev) => prev.filter((it) => !deletedIds.includes(it.id)));
         setSelectedItemIds((prev) => prev.filter((i) => !deletedIds.includes(i)));
       },
       onItemsBatchUpdated: (ids, categoryId) => {
-        lastUpdatedRef.current = Date.now();
         setItems((prev) =>
           prev.map((it) =>
             ids.includes(it.id) ? { ...it, categoryId: categoryId || undefined } : it
@@ -372,29 +284,25 @@ export function App() {
         );
       },
       onItemsCleared: () => {
-        lastUpdatedRef.current = Date.now();
-        itemCountRef.current = 0;
         setItems([]);
         setSelectedItemIds([]);
       },
       onCategoriesUpdated: (cats) => {
-        lastUpdatedRef.current = Date.now();
         setCategories(cats);
       },
       onRetentionChanged: (hours) => {
-        lastUpdatedRef.current = Date.now();
         setRetentionHours(hours);
       },
       onItemsPurged: (count) => {
-        loadRoom(roomId, roomPin, true);
+        loadRoom(roomId, roomPin);
         showToast(`پاکسازی خودکار: ${toPersianDigits(count)} مورد منقضی شده از هاست حذف شدند.`, 'success');
       },
       onLockChanged: (locked) => {
         setIsLocked(locked);
         if (locked) {
-          const currentCachedPin = getSavedRoomPin(roomId);
+          const currentCachedPin = sessionStorage.getItem(`ahourai_pin_${roomId}`);
           if (currentCachedPin) {
-            loadRoom(roomId, currentCachedPin, true);
+            loadRoom(roomId, currentCachedPin);
           } else {
             setIsUnlocked(false);
           }
@@ -599,9 +507,9 @@ export function App() {
     setRoomId(norm);
     if (pin) {
       setRoomPin(pin);
-      saveRoomPin(norm, pin);
+      sessionStorage.setItem(`ahourai_pin_${norm}`, pin);
     } else {
-      const cachedPin = getSavedRoomPin(norm);
+      const cachedPin = sessionStorage.getItem(`ahourai_pin_${norm}`) || '';
       setRoomPin(cachedPin);
     }
     setSelectedCategoryId(null);
@@ -614,11 +522,11 @@ export function App() {
     setIsLocked(locked);
     if (locked && pin) {
       setRoomPin(pin);
-      saveRoomPin(roomId, pin);
+      sessionStorage.setItem(`ahourai_pin_${roomId}`, pin);
       setIsUnlocked(true);
     } else if (!locked) {
       setRoomPin('');
-      clearRoomPin(roomId);
+      sessionStorage.removeItem(`ahourai_pin_${roomId}`);
       setIsUnlocked(true);
     }
   };
@@ -626,8 +534,8 @@ export function App() {
   // Unlocked successfully from lock screen
   const handleUnlocked = (pin: string) => {
     setRoomPin(pin);
-    saveRoomPin(roomId, pin);
-    loadRoom(roomId, pin, false);
+    sessionStorage.setItem(`ahourai_pin_${roomId}`, pin);
+    loadRoom(roomId, pin);
     showToast('اتاق با موفقیت بازگشایی شد', 'success');
   };
 
@@ -741,9 +649,9 @@ export function App() {
           isLocked={isLocked}
           roomId={roomId}
           items={items}
+          isLoading={isLoading}
           isExporting={isExporting}
           onExportRoom={handleExportRoom}
-          onOpenShareTarget={() => setIsShareModalOpen(true)}
           isMobileOpen={isMobileMenuOpen}
           onCloseMobile={() => setIsMobileMenuOpen(false)}
         />
@@ -768,7 +676,6 @@ export function App() {
                 onSendFiles={handleSendFiles}
                 isUploading={isUploading}
                 uploadProgress={uploadProgress}
-                showToast={showToast}
               />
 
               {/* Categories Horizontal Tabs (Mobile & Quick access) */}
@@ -780,15 +687,16 @@ export function App() {
                   onOpenManager={() => setIsCategoryModalOpen(true)}
                   totalCount={items.length}
                   itemCounts={itemCounts}
+                  isLoading={isLoading}
                 />
               </div>
 
               {/* Search & Filter Bar */}
-              <section className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+              <section className="flex flex-col sm:flex-row items-center justify-between gap-2.5 bg-[var(--surface-card)] p-2.5 sm:p-3 rounded-2xl border border-[var(--border-subtle)] shadow-2xs">
                 {/* Search Input Box */}
-                <div className="flex-1 grow flex flex-col justify-center bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 w-full sm:min-w-[300px] min-w-0 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10 transition-all shadow-inner">
+                <div className="flex-1 grow flex flex-col justify-center bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-3 py-1.5 w-full sm:min-w-[280px] min-w-0 focus-within:border-indigo-500 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all">
                   <div className="flex items-center gap-2 w-full">
-                    <span className="material-symbols-outlined text-sm text-slate-400 shrink-0">
+                    <span className="material-symbols-outlined text-[14px] text-[var(--text-muted)] shrink-0">
                       search
                     </span>
                     <input
@@ -797,23 +705,23 @@ export function App() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="جستجو در این اتاق (متن، فایل، دسته‌بندی)..."
-                      className="bg-transparent border-none outline-none w-full text-xs text-slate-800 placeholder-slate-400 p-0 font-medium"
+                      className="bg-transparent border-none outline-none w-full text-[11px] sm:text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] p-0 font-medium"
                     />
                     {searchQuery ? (
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md font-mono font-bold">
+                        <span className="text-[10px] bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-200 border border-indigo-200/80 dark:border-indigo-800 px-1.5 py-0.5 rounded-md font-mono font-bold">
                           {toPersianDigits(filteredItems.length)} نتیجه
                         </span>
                         <button
                           onClick={() => setSearchQuery('')}
-                          className="text-slate-400 hover:text-slate-600 cursor-pointer flex items-center"
+                          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer flex items-center"
                           title="پاک کردن جستجو"
                         >
-                          <span className="material-symbols-outlined text-sm">close</span>
+                          <span className="material-symbols-outlined text-[14px]">close</span>
                         </button>
                       </div>
                     ) : (
-                      <kbd className="hidden sm:inline-block text-[10px] font-mono font-semibold text-slate-400 bg-slate-200/60 border border-slate-300/60 px-1.5 py-0.5 rounded shadow-2xs">
+                      <kbd className="hidden sm:inline-block text-[10px] font-mono font-semibold text-[var(--text-muted)] bg-[var(--surface-card)] border border-[var(--border-inner)] px-1.5 py-0.5 rounded">
                         /
                       </kbd>
                     )}
@@ -834,13 +742,13 @@ export function App() {
                     <button
                       key={tf.id}
                       onClick={() => setTypeFilter(tf.id)}
-                      className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                      className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer border ${
                         typeFilter === tf.id
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900 hover:bg-slate-100'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                          : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-inner)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-sm">{tf.icon}</span>
+                      <span className="material-symbols-outlined text-[13px]">{tf.icon}</span>
                       <span>{tf.label}</span>
                     </button>
                   ))}
@@ -856,14 +764,14 @@ export function App() {
                           setSelectedItemIds(filteredItems.slice(0, 5).map((it) => it.id));
                         }
                       }}
-                      className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                         selectedItemIds.length > 0
-                          ? 'bg-indigo-50 text-indigo-700 border-indigo-300'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                          ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-200 border-indigo-300 dark:border-indigo-700'
+                          : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-inner)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                       }`}
                       title="انتخاب چندگانه برای حذف یا جابجایی دسته‌جمعی"
                     >
-                      <span className="material-symbols-outlined text-sm text-indigo-500">checklist</span>
+                      <span className="material-symbols-outlined text-[13px] text-indigo-500 dark:text-indigo-400">checklist</span>
                       <span>
                         {selectedItemIds.length > 0
                           ? `${toPersianDigits(selectedItemIds.length)} انتخاب شد`
@@ -877,22 +785,17 @@ export function App() {
               {/* Items Feed List */}
               <section className="flex flex-col gap-3 pb-24">
                 {isLoading ? (
-                  <div className="flex flex-col items-center justify-center py-16 gap-3 text-slate-500 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <span className="material-symbols-outlined text-3xl animate-spin text-indigo-600">
-                      sync
-                    </span>
-                    <p className="text-xs font-bold text-slate-600">در حال دریافت جدیدترین مطالب از هاست...</p>
-                  </div>
+                  <FeedSkeleton count={3} />
                 ) : items.length === 0 ? (
                   <EmptyState onOpenQR={() => setIsQRModalOpen(true)} />
                 ) : filteredItems.length === 0 ? (
-                  <div className="py-12 px-6 text-center bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col items-center justify-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
-                      <span className="material-symbols-outlined text-2xl">search_off</span>
+                  <div className="py-10 px-6 text-center bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-2xs flex flex-col items-center justify-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-inner)] flex items-center justify-center text-[var(--text-muted)]">
+                      <span className="material-symbols-outlined text-xl">search_off</span>
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-slate-800">موردی با این مشخصات یافت نشد</h4>
-                      <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                      <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">موردی با این مشخصات یافت نشد</h4>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1 max-w-sm">
                         {searchQuery
                           ? `هیچ نتیجه‌ای برای جستجوی «${searchQuery}» پیدا نشد.`
                           : 'هیچ موردی مطابق فیلترهای انتخابی نیست.'}
@@ -902,7 +805,7 @@ export function App() {
                       {searchQuery && (
                         <button
                           onClick={() => setSearchQuery('')}
-                          className="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold transition cursor-pointer"
                         >
                           پاک کردن عبارت جستجو
                         </button>
@@ -913,7 +816,7 @@ export function App() {
                             setSelectedCategoryId(null);
                             setTypeFilter('all');
                           }}
-                          className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-inner)] text-[11px] font-bold transition cursor-pointer"
                         >
                           نمایش همه موارد
                         </button>
@@ -957,10 +860,10 @@ export function App() {
       />
 
       {/* Footer */}
-      <footer className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 py-3.5 mt-auto shadow-2xs">
-        <div className="flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 w-full max-w-[1340px] mx-auto gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="bg-[var(--surface-card)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] py-3 mt-auto">
+        <div className="flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 w-full max-w-[1340px] mx-auto gap-2 text-[11px] text-[var(--text-muted)]">
           <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-start">
-            <span className="font-bold text-slate-800 dark:text-white">
+            <span className="font-bold text-[var(--text-primary)]">
               © ۱۴۰۵ {appName} •
             </span>
             <span>طراحی و توسعه توسط</span>
@@ -968,35 +871,35 @@ export function App() {
               href="https://ahourai.ir"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 hover:underline font-extrabold transition inline-flex items-center gap-1"
+              className="text-indigo-600 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 hover:underline font-extrabold transition inline-flex items-center gap-1"
             >
               <span>استودیو اهورایی</span>
               <span className="text-rose-500 inline-block text-xs select-none">❤️</span>
             </a>
           </div>
 
-          <div className="flex items-center gap-3.5 flex-wrap justify-center text-xs font-semibold">
+          <div className="flex items-center gap-2.5 flex-wrap justify-center text-[11px] font-semibold">
             <button
               onClick={() => setIsSettingsModalOpen(true)}
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer flex items-center gap-1"
+              className="hover:text-indigo-600 dark:hover:text-indigo-300 px-2 py-1 rounded-lg border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] transition cursor-pointer flex items-center gap-1"
             >
-              <span className="material-symbols-outlined text-sm">settings</span>
+              <span className="material-symbols-outlined text-[14px]">settings</span>
               <span>تنظیمات</span>
             </button>
             <button
               onClick={() => setIsRoomLockModalOpen(true)}
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer flex items-center gap-1"
+              className="hover:text-indigo-600 dark:hover:text-indigo-300 px-2 py-1 rounded-lg border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] transition cursor-pointer flex items-center gap-1"
             >
-              <span className="material-symbols-outlined text-sm">
+              <span className="material-symbols-outlined text-[14px]">
                 {isLocked ? 'lock' : 'lock_open'}
               </span>
               <span>{isLocked ? 'قفل اتاق' : 'تنظیم رمز'}</span>
             </button>
             <button
               onClick={() => setIsQRModalOpen(true)}
-              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer flex items-center gap-1"
+              className="hover:text-indigo-600 dark:hover:text-indigo-300 px-2 py-1 rounded-lg border border-transparent hover:border-[var(--border-inner)] hover:bg-[var(--surface-hover)] transition cursor-pointer flex items-center gap-1"
             >
-              <span className="material-symbols-outlined text-sm">qr_code</span>
+              <span className="material-symbols-outlined text-[14px]">qr_code</span>
               <span>کد QR</span>
             </button>
           </div>
@@ -1032,7 +935,6 @@ export function App() {
         onClose={() => setIsRoomModalOpen(false)}
         currentRoomId={roomId}
         onSwitchRoom={handleSwitchRoom}
-        showToast={showToast}
       />
 
       <RoomLockModal

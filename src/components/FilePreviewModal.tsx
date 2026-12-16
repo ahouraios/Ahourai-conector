@@ -46,7 +46,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
     lowerName.endsWith('.wav') ||
     lowerName.endsWith('.ogg') ||
     lowerName.endsWith('.m4a') ||
-    lowerName.endsWith('.webm') && mime.includes('audio');
+    (lowerName.endsWith('.webm') && mime.includes('audio'));
 
   const isTextFile =
     mime.startsWith('text/') ||
@@ -92,14 +92,14 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200"
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-subtle)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Bar */}
-        <div className="w-full flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-slate-50/90 shrink-0">
+        <div className="w-full flex items-center justify-between px-4 py-2.5 border-b border-[var(--border-inner)] bg-[var(--surface-subtle)] shrink-0">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
-              <span className="material-symbols-outlined text-lg">
+            <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 shrink-0">
+              <span className="material-symbols-outlined text-[16px]">
                 {isImage
                   ? 'image'
                   : isPdf
@@ -113,45 +113,43 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                   : 'draft'}
               </span>
             </span>
-            <span className="text-xs sm:text-sm font-bold text-slate-900 truncate max-w-xs sm:max-w-md ltr-text" dir="ltr">
+            <span className="text-xs font-bold text-[var(--text-primary)] truncate max-w-xs sm:max-w-md ltr-text" dir="ltr">
               {fileName}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <a
-              href={`${fileUrl}?download=1`}
+              href={fileUrl}
               download={fileName}
-              className="flex items-center gap-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-xl shadow-2xs transition active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl transition active:scale-95 cursor-pointer"
               title="دانلود فایل اصلی"
             >
-              <span className="material-symbols-outlined text-base">download</span>
+              <span className="material-symbols-outlined text-[15px]">download</span>
               <span className="hidden sm:inline">دانلود مستقیم</span>
             </a>
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              className="p-1.5 rounded-xl border border-[var(--border-inner)] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
             >
-              <span className="material-symbols-outlined text-xl">close</span>
+              <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
         </div>
 
         {/* Content Viewer Area */}
-        <div className="flex-1 overflow-auto p-3 sm:p-5 flex items-center justify-center min-h-[300px] max-h-[78vh] bg-[#f1f4f8]">
-          {/* 1. Image Preview */}
+        <div className="flex-1 overflow-auto p-3 sm:p-5 flex items-center justify-center min-h-[300px] max-h-[78vh] bg-[var(--canvas-bg)]">
           {isImage && (
             <img
               src={fileUrl}
               alt={fileName}
-              className="max-w-full max-h-[72vh] object-contain rounded-lg shadow-sm"
+              className="max-w-full max-h-[72vh] object-contain rounded-lg border border-[var(--border-inner)] shadow-sm"
             />
           )}
 
-          {/* 2. PDF Preview */}
           {isPdf && (
-            <div className="w-full h-[72vh] bg-white rounded-lg shadow-inner overflow-hidden flex flex-col">
+            <div className="w-full h-[72vh] bg-white rounded-lg border border-[var(--border-inner)] overflow-hidden flex flex-col">
               <iframe
                 src={`${fileUrl}#toolbar=1&navpanes=0`}
                 title={fileName}
@@ -160,41 +158,38 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             </div>
           )}
 
-          {/* 3. Video Preview */}
           {isVideo && (
             <div className="max-w-full max-h-[72vh] flex items-center justify-center">
               <video
                 src={fileUrl}
                 controls
                 autoPlay
-                className="max-w-full max-h-[70vh] rounded-lg shadow-md bg-black"
+                className="max-w-full max-h-[70vh] rounded-lg border border-[var(--border-inner)] shadow-md bg-black"
               />
             </div>
           )}
 
-          {/* 4. Audio Preview */}
           {isAudio && (
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#e2e8f0] shadow-sm flex flex-col items-center gap-4 w-full max-w-md">
-              <div className="w-16 h-16 rounded-full bg-[#00687a]/10 text-[#00687a] flex items-center justify-center">
-                <span className="material-symbols-outlined text-3xl">music_note</span>
+            <div className="bg-[var(--surface-card)] p-6 sm:p-7 rounded-2xl border border-[var(--border-subtle)] flex flex-col items-center gap-4 w-full max-w-md">
+              <div className="w-14 h-14 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-300 flex items-center justify-center">
+                <span className="material-symbols-outlined text-2xl">music_note</span>
               </div>
-              <div className="text-center font-bold text-sm text-[#0f172a] truncate w-full" dir="ltr">
+              <div className="text-center font-bold text-xs sm:text-sm text-[var(--text-primary)] truncate w-full" dir="ltr">
                 {fileName}
               </div>
               <audio src={fileUrl} controls autoPlay className="w-full" />
             </div>
           )}
 
-          {/* 5. Text / Code Preview */}
           {isTextFile && (
-            <div className="w-full h-[70vh] bg-white border border-[#e2e8f0] rounded-xl p-4 overflow-auto font-mono text-xs text-[#0f172a] leading-relaxed select-all">
+            <div className="w-full h-[70vh] bg-[var(--surface-card)] border border-[var(--border-inner)] rounded-xl p-4 overflow-auto font-mono text-xs text-[var(--text-primary)] leading-relaxed select-all">
               {isLoadingText ? (
-                <div className="flex items-center justify-center h-full text-[#64748b] gap-2">
-                  <span className="material-symbols-outlined animate-spin text-[#00687a]">sync</span>
+                <div className="flex items-center justify-center h-full text-[var(--text-muted)] gap-2">
+                  <span className="material-symbols-outlined animate-spin text-indigo-500">sync</span>
                   <span>در حال خواندن محتوای فایل متنی...</span>
                 </div>
               ) : textError ? (
-                <div className="flex items-center justify-center h-full text-[#ba1a1a]">
+                <div className="flex items-center justify-center h-full text-rose-600 dark:text-rose-400">
                   امکان خواندن مستقیم متن وجود ندارد. لطفاً فایل را دانلود کنید.
                 </div>
               ) : (
@@ -205,21 +200,20 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             </div>
           )}
 
-          {/* 6. Other / Unsupported Preview */}
           {!isImage && !isPdf && !isVideo && !isAudio && !isTextFile && (
-            <div className="bg-white p-8 rounded-2xl border border-[#e2e8f0] text-center flex flex-col items-center gap-3 max-w-sm">
-              <div className="w-16 h-16 rounded-full bg-[#e1e2ec] text-[#00687a] flex items-center justify-center">
-                <span className="material-symbols-outlined text-3xl">draft</span>
+            <div className="bg-[var(--surface-card)] p-7 rounded-2xl border border-[var(--border-subtle)] text-center flex flex-col items-center gap-3 max-w-sm">
+              <div className="w-14 h-14 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-inner)] text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                <span className="material-symbols-outlined text-2xl">draft</span>
               </div>
-              <p className="text-xs text-[#64748b]">
+              <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
                 پیش‌نمایش آنلاین برای این پسوند فایل پشتیبانی نمی‌شود. برای مشاهده، لطفاً آن را دانلود کنید.
               </p>
               <a
-                href={`${fileUrl}?download=1`}
+                href={fileUrl}
                 download={fileName}
-                className="bg-[#00687a] hover:bg-[#005260] text-white px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5"
               >
-                <span className="material-symbols-outlined text-base">download</span>
+                <span className="material-symbols-outlined text-[15px]">download</span>
                 <span>دانلود مستقیم فایل</span>
               </a>
             </div>

@@ -107,22 +107,24 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-2xl flex flex-col gap-4 text-right transition-all max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-2xl w-full max-w-md p-5 shadow-2xl flex flex-col gap-3.5 text-right transition-all max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
-          <div className="flex items-center gap-2.5 text-slate-900 font-bold text-base">
+        <div className="flex items-center justify-between border-b border-[var(--border-inner)] pb-3">
+          <div className="flex items-center gap-2.5 font-bold text-xs sm:text-sm text-[var(--text-primary)]">
             <span
-              className={`flex items-center justify-center w-8 h-8 rounded-lg ${
-                isLocked ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600'
+              className={`flex items-center justify-center w-8 h-8 rounded-lg border ${
+                isLocked
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                  : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
               }`}
             >
-              <span className="material-symbols-outlined text-lg">
+              <span className="material-symbols-outlined text-[16px]">
                 {isLocked ? 'lock' : 'lock_open'}
               </span>
             </span>
@@ -134,21 +136,21 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 rounded-xl border border-[var(--border-inner)] bg-[var(--surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition cursor-pointer"
           >
-            <span className="material-symbols-outlined">close</span>
+            <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
         </div>
 
-        {/* Current status pill */}
+        {/* Status banner */}
         <div
-          className={`p-3 rounded-xl border flex items-center gap-2.5 text-xs ${
+          className={`p-3 rounded-xl border flex items-center gap-2.5 text-[11px] ${
             isLocked
-              ? 'bg-amber-50/80 border-amber-200 text-amber-950 font-medium'
-              : 'bg-indigo-50/80 border-indigo-200 text-indigo-950 font-medium'
+              ? 'bg-amber-50/80 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-100 font-medium'
+              : 'bg-indigo-50/80 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-100 font-medium'
           }`}
         >
-          <span className="material-symbols-outlined text-base shrink-0">
+          <span className="material-symbols-outlined text-[15px] shrink-0">
             {isLocked ? 'lock' : 'lock_open'}
           </span>
           <span>
@@ -158,22 +160,22 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
           </span>
         </div>
 
-        {/* Tabs if already locked */}
+        {/* Tabs */}
         {isLocked && (
-          <div className="flex gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <div className="flex gap-1.5 p-1 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border-inner)]">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('change');
                 setErrorMsg('');
               }}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeTab === 'change'
-                  ? 'bg-white text-indigo-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[var(--surface-card)] text-indigo-700 dark:text-indigo-300 border-[var(--border-inner)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
               }`}
             >
-              <span className="material-symbols-outlined text-base">key</span>
+              <span className="material-symbols-outlined text-[15px]">key</span>
               <span>تغییر رمز عبور</span>
             </button>
             <button
@@ -182,41 +184,41 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
                 setActiveTab('remove');
                 setErrorMsg('');
               }}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeTab === 'remove'
-                  ? 'bg-white text-rose-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[var(--surface-card)] text-rose-700 dark:text-rose-300 border-[var(--border-inner)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] border-transparent hover:text-[var(--text-primary)]'
               }`}
             >
-              <span className="material-symbols-outlined text-base">lock_open</span>
+              <span className="material-symbols-outlined text-[15px]">lock_open</span>
               <span>حذف قفل و عمومی‌سازی</span>
             </button>
           </div>
         )}
 
-        {/* Error message */}
+        {/* Error */}
         {errorMsg && (
-          <div className="p-3 bg-rose-50 text-rose-700 text-xs rounded-xl flex items-center gap-2 border border-rose-200 font-bold">
-            <span className="material-symbols-outlined text-sm">error</span>
+          <div className="p-2.5 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 text-[11px] rounded-xl flex items-center gap-2 border border-rose-200 dark:border-rose-800 font-bold">
+            <span className="material-symbols-outlined text-[14px]">error</span>
             <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Form: Set or Change Password */}
+        {/* Form: Set or Change */}
         {(!isLocked || activeTab === 'change') && (
           <form onSubmit={handleSetOrChangeLock} className="space-y-3 py-1">
             {isLocked && (
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-800 block">
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
                   رمز عبور فعلی اتاق:
                 </label>
-                <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10 transition shadow-inner">
+                <div className="flex items-center bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-3 py-2 focus-within:border-indigo-500 focus-within:bg-[var(--surface-card)] transition">
                   <input
                     type={showPin ? 'text' : 'password'}
                     value={currentPin}
                     onChange={(e) => setCurrentPin(e.target.value)}
                     placeholder="رمز عبور کنونی"
-                    className="bg-transparent border-none outline-none w-full text-xs text-slate-900 font-mono ltr-text font-semibold"
+                    className="bg-transparent border-none outline-none w-full text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono ltr-text font-semibold"
                     dir="ltr"
                     autoFocus
                   />
@@ -225,16 +227,16 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
             )}
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-800 block">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
                 {isLocked ? 'رمز عبور جدید:' : 'تعیین رمز عبور (پین یا متن):'}
               </label>
-              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10 transition shadow-inner">
+              <div className="flex items-center bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-3 py-2 focus-within:border-indigo-500 focus-within:bg-[var(--surface-card)] transition">
                 <input
                   type={showPin ? 'text' : 'password'}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value)}
                   placeholder="مثلاً ۱۲۳۴ یا my-secret-key"
-                  className="bg-transparent border-none outline-none w-full text-xs text-slate-900 font-mono ltr-text font-semibold"
+                  className="bg-transparent border-none outline-none w-full text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono ltr-text font-semibold"
                   dir="ltr"
                   autoFocus={!isLocked}
                 />
@@ -242,23 +244,23 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-800 block">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
                 تکرار رمز عبور جدید:
               </label>
-              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10 transition shadow-inner">
+              <div className="flex items-center bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-3 py-2 focus-within:border-indigo-500 focus-within:bg-[var(--surface-card)] transition">
                 <input
                   type={showPin ? 'text' : 'password'}
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value)}
                   placeholder="تکرار رمز عبور"
-                  className="bg-transparent border-none outline-none w-full text-xs text-slate-900 font-mono ltr-text font-semibold"
+                  className="bg-transparent border-none outline-none w-full text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono ltr-text font-semibold"
                   dir="ltr"
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-1.5 text-xs text-slate-600 font-medium cursor-pointer select-none">
+              <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] font-medium cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={showPin}
@@ -269,23 +271,23 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3 mt-2">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border-inner)] pt-3 mt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                className="px-3.5 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--border-inner)] rounded-xl transition cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !newPin.trim()}
-                className="bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 hover:from-sky-700 hover:to-indigo-800 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer disabled:opacity-40"
+                className="bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 hover:from-sky-700 hover:to-indigo-800 text-white px-4 py-2 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer disabled:opacity-40"
               >
                 {isSubmitting ? (
-                  <span className="material-symbols-outlined animate-spin text-sm">sync</span>
+                  <span className="material-symbols-outlined animate-spin text-[14px]">sync</span>
                 ) : (
-                  <span className="material-symbols-outlined text-sm">lock</span>
+                  <span className="material-symbols-outlined text-[14px]">lock</span>
                 )}
                 <span>{isLocked ? 'تغییر رمز عبور' : 'فعال‌سازی قفل اتاق'}</span>
               </button>
@@ -293,31 +295,31 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
           </form>
         )}
 
-        {/* Form: Remove Lock */}
+        {/* Form: Remove */}
         {isLocked && activeTab === 'remove' && (
           <form onSubmit={handleRemoveLock} className="space-y-3 py-1">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-800 block">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
                 رمز عبور فعلی اتاق جهت تایید حذف:
               </label>
-              <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-rose-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-500/10 transition shadow-inner">
+              <div className="flex items-center bg-[var(--surface-subtle)] border border-[var(--border-inner)] rounded-xl px-3 py-2 focus-within:border-rose-500 focus-within:bg-[var(--surface-card)] transition">
                 <input
                   type={showPin ? 'text' : 'password'}
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value)}
                   placeholder="رمز عبور فعلی"
-                  className="bg-transparent border-none outline-none w-full text-xs text-slate-900 font-mono ltr-text font-semibold"
+                  className="bg-transparent border-none outline-none w-full text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] font-mono ltr-text font-semibold"
                   dir="ltr"
                   autoFocus
                 />
               </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
+              <p className="text-[10px] text-[var(--text-muted)] leading-relaxed pt-1">
                 پس از حذف قفل، هر کاربری با داشتن شناسه #{toPersianDigits(roomId)} می‌تواند بدون نیاز به رمز وارد شود و محتوا را ببیند.
               </p>
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-1.5 text-xs text-slate-600 font-medium cursor-pointer select-none">
+              <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] font-medium cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={showPin}
@@ -328,23 +330,23 @@ export const RoomLockModal: React.FC<RoomLockModalProps> = ({
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3 mt-2">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--border-inner)] pt-3 mt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                className="px-3.5 py-1.5 text-[11px] font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--border-inner)] rounded-xl transition cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !currentPin.trim()}
-                className="bg-rose-600 hover:bg-rose-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer disabled:opacity-40"
+                className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer disabled:opacity-40"
               >
                 {isSubmitting ? (
-                  <span className="material-symbols-outlined animate-spin text-sm">sync</span>
+                  <span className="material-symbols-outlined animate-spin text-[14px]">sync</span>
                 ) : (
-                  <span className="material-symbols-outlined text-sm">lock_open</span>
+                  <span className="material-symbols-outlined text-[14px]">lock_open</span>
                 )}
                 <span>حذف قفل و عمومی‌سازی</span>
               </button>

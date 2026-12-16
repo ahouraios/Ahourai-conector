@@ -7,34 +7,12 @@ import { ZipArchive } from 'archiver';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const isProd = process.env.NODE_ENV === 'production';
 
-// Resolve application root reliably across dev, bundled dist/server.cjs, and cPanel Passenger
-function resolveAppRoot(): string {
-  const cwd = process.cwd();
-  if (fs.existsSync(path.join(cwd, 'package.json'))) {
-    return cwd;
-  }
-  if (typeof __dirname !== 'undefined') {
-    if (fs.existsSync(path.join(__dirname, 'package.json'))) {
-      return __dirname;
-    }
-    const parentDir = path.resolve(__dirname, '..');
-    if (fs.existsSync(path.join(parentDir, 'package.json'))) {
-      return parentDir;
-    }
-  }
-  return cwd;
-}
-
-const APP_ROOT = resolveAppRoot();
-const isBundledCjs = typeof __filename !== 'undefined' && __filename.endsWith('.cjs');
-const isProd = process.env.NODE_ENV === 'production' || isBundledCjs;
-
-// Ensure data and upload directories exist in persistent host storage
-const DATA_DIR = path.join(APP_ROOT, 'data');
+// Ensure data and upload directories exist
+const DATA_DIR = path.join(process.cwd(), 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
-const DB_BACKUP_FILE = path.join(DATA_DIR, 'db.json.bak');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -85,9 +63,7 @@ function loadSettings() {
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
       const data = fs.readFileSync(SETTINGS_FILE, 'utf-8');
-      if (data.trim()) {
-        appSettings = { ...appSettings, ...JSON.parse(data) };
-      }
+      appSettings = { ...appSettings, ...JSON.parse(data) };
     }
   } catch (err) {
     console.error('Error loading settings.json:', err);
@@ -96,9 +72,7 @@ function loadSettings() {
 
 function saveSettings() {
   try {
-    const tmpFile = `${SETTINGS_FILE}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(appSettings, null, 2), 'utf-8');
-    fs.renameSync(tmpFile, SETTINGS_FILE);
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(appSettings, null, 2), 'utf-8');
   } catch (err) {
     console.error('Error saving settings.json:', err);
   }
@@ -110,61 +84,18 @@ function loadDb() {
   try {
     if (fs.existsSync(DB_FILE)) {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
-      if (data.trim()) {
-        const parsed = JSON.parse(data);
-        if (parsed && typeof parsed.rooms === 'object') {
-          db = parsed;
-          return;
-        }
-      }
+      db = JSON.parse(data);
     }
   } catch (err) {
-    console.error('Error loading db.json, attempting recovery from backup:', err);
-  }
-
-  // Fallback recovery from backup if primary db.json was interrupted
-  try {
-    if (fs.existsSync(DB_BACKUP_FILE)) {
-      const backupData = fs.readFileSync(DB_BACKUP_FILE, 'utf-8');
-      if (backupData.trim()) {
-        const parsedBackup = JSON.parse(backupData);
-        if (parsedBackup && typeof parsedBackup.rooms === 'object') {
-          db = parsedBackup;
-          fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
-          console.log('[DB Recovery] Successfully restored db.json from backup');
-        }
-      }
-    }
-  } catch (backupErr) {
-    console.error('Error loading db.json.bak:', backupErr);
+    console.error('Error loading db.json:', err);
   }
 }
 
-let isSavingDb = false;
-let pendingSaveDb = false;
-
 function saveDb() {
-  if (isSavingDb) {
-    pendingSaveDb = true;
-    return;
-  }
-  isSavingDb = true;
   try {
-    const serialized = JSON.stringify(db, null, 2);
-    const tmpFile = `${DB_FILE}.tmp`;
-    fs.writeFileSync(tmpFile, serialized, 'utf-8');
-    fs.renameSync(tmpFile, DB_FILE);
-    try {
-      fs.writeFileSync(DB_BACKUP_FILE, serialized, 'utf-8');
-    } catch {}
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
   } catch (err) {
     console.error('Error saving db.json:', err);
-  } finally {
-    isSavingDb = false;
-    if (pendingSaveDb) {
-      pendingSaveDb = false;
-      saveDb();
-    }
   }
 }
 
@@ -300,58 +231,7 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Prevent reverse proxy / LiteSpeed / browser caching on dynamic API routes
-app.use('/api', (req: Request, res: Response, next) => {
-  if (!req.path.startsWith('/files/')) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
-  }
-  next();
-});
-
-// Helper to find original file metadata by stored disk filename
-function findFileMetadata(storedFileName: string): { fileName?: string; fileMime?: string } | null {
-  for (const room of Object.values(db.rooms)) {
-    for (const item of room.items) {
-      if (item.storedFileName === storedFileName) {
-        return { fileName: item.fileName, fileMime: item.fileMime };
-      }
-    }
-  }
-  return null;
-}
-
-// Smart file serving with original UTF-8 / Persian filename preservation & range support
-app.get('/api/files/:filename', (req: Request, res: Response) => {
-  const rawFilename = path.basename(String(req.params.filename || ''));
-  const filePath = path.join(UPLOAD_DIR, rawFilename);
-
-  if (!rawFilename || !fs.existsSync(filePath)) {
-    res.status(404).json({ error: 'فایل مورد نظر در هاست یافت نشد' });
-    return;
-  }
-
-  const meta = findFileMetadata(rawFilename);
-  const originalName = (req.query.name as string) || meta?.fileName || rawFilename;
-  const forceDownload = req.query.download === '1' || req.query.download === 'true';
-  const asciiFallback = originalName.replace(/[^\x20-\x7E]/g, '_') || 'file';
-  const dispositionType = forceDownload ? 'attachment' : 'inline';
-
-  res.setHeader(
-    'Content-Disposition',
-    `${dispositionType}; filename="${asciiFallback.replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(originalName)}`
-  );
-
-  if (meta?.fileMime && meta.fileMime !== 'application/octet-stream') {
-    res.setHeader('Content-Type', meta.fileMime);
-  }
-
-  res.sendFile(filePath);
-});
-
-// Fallback static middleware for uploaded files
+// Static file access for uploaded files
 app.use('/api/files', express.static(UPLOAD_DIR));
 
 // App Custom Icon Storage Path
@@ -362,7 +242,7 @@ app.get('/api/app-icon', (_req: Request, res: Response) => {
   if (fs.existsSync(CUSTOM_ICON_PATH)) {
     res.sendFile(CUSTOM_ICON_PATH);
   } else {
-    const defaultIcon = path.join(APP_ROOT, 'public', 'logo.svg');
+    const defaultIcon = path.join(process.cwd(), 'public', 'logo.svg');
     if (fs.existsSync(defaultIcon)) {
       res.sendFile(defaultIcon);
     } else {
@@ -374,14 +254,12 @@ app.get('/api/app-icon', (_req: Request, res: Response) => {
 function syncCustomIconFiles() {
   try {
     if (fs.existsSync(CUSTOM_ICON_PATH)) {
-      const pubDir = path.join(APP_ROOT, 'public');
-      if (fs.existsSync(pubDir)) {
-        fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'custom-logo.png'));
-        fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'apple-touch-icon.png'));
-        fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-192x192.png'));
-        fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-512x512.png'));
-        fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-maskable-512x512.png'));
-      }
+      const pubDir = path.join(process.cwd(), 'public');
+      fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'custom-logo.png'));
+      fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'apple-touch-icon.png'));
+      fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-192x192.png'));
+      fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-512x512.png'));
+      fs.copyFileSync(CUSTOM_ICON_PATH, path.join(pubDir, 'pwa-maskable-512x512.png'));
     }
   } catch (err) {
     console.error('Error syncing custom icon files to public folder:', err);
@@ -577,19 +455,14 @@ app.post('/share-target', upload.array('files', 20), (req: Request, res: Respons
 });
 
 
-// SSE Endpoint for Instant Live Updates (Hardened for cPanel / LiteSpeed / Nginx / Passenger)
+// SSE Endpoint for Instant Live Updates
 app.get('/api/events', (req: Request, res: Response) => {
   const roomId = ((req.query.room as string) || '1000').trim().toLowerCase();
 
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store, no-cache, no-transform, must-revalidate');
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
-  res.setHeader('X-LiteSpeed-Cache-Control', 'no-cache');
-  if (req.socket) {
-    req.socket.setNoDelay(true);
-    req.socket.setKeepAlive(true);
-  }
   res.flushHeaders();
 
   if (!sseClients.has(roomId)) {
@@ -597,24 +470,10 @@ app.get('/api/events', (req: Request, res: Response) => {
   }
   sseClients.get(roomId)!.add(res);
 
-  // Send 2KB padding comment to force cPanel Apache/LiteSpeed/Passenger proxies to flush immediately
-  res.write(`: ${' '.repeat(2048)}\n\n`);
-  // Send initial connected state
+  // Send initial ping & state
   res.write(`event: connected\ndata: ${JSON.stringify({ roomId, timestamp: Date.now() })}\n\n`);
 
-  // Send periodic heartbeat every 15s so mobile networks and reverse proxies never drop the connection
-  const heartbeatInterval = setInterval(() => {
-    try {
-      res.write(`event: ping\ndata: ${JSON.stringify({ t: Date.now() })}\n\n`);
-    } catch {
-      clearInterval(heartbeatInterval);
-      const clients = sseClients.get(roomId);
-      if (clients) clients.delete(res);
-    }
-  }, 15000);
-
   req.on('close', () => {
-    clearInterval(heartbeatInterval);
     const clients = sseClients.get(roomId);
     if (clients) {
       clients.delete(res);
@@ -721,26 +580,6 @@ app.get('/api/rooms/:roomId', (req: Request, res: Response) => {
     isTemporary: Boolean(room.isTemporary),
     expiresAt: room.expiresAt,
     lastUpdated: room.lastUpdated,
-  });
-});
-
-// 1.05 Lightweight Delta Sync Check (Fallback for mobile/desktop when proxy buffers SSE)
-app.get('/api/rooms/:roomId/sync', (req: Request, res: Response) => {
-  const roomId = String(req.params.roomId).trim().toLowerCase();
-  const room = getOrCreateRoom(roomId);
-
-  if (room.expiresAt && Date.now() > room.expiresAt) {
-    res.json({ isExpired: true, roomId, lastUpdated: Date.now() });
-    return;
-  }
-
-  res.json({
-    roomId,
-    lastUpdated: room.lastUpdated,
-    itemCount: room.items.length,
-    isLocked: Boolean(room.pin),
-    retentionHours: room.retentionHours || 0,
-    expiresAt: room.expiresAt,
   });
 });
 
@@ -1173,7 +1012,7 @@ function generateOfflineHtml(room: RoomData, roomId: string, exportDate: Date, f
 
   const categoryMap = new Map(room.categories.map((c) => [c.id, c]));
 
-  const itemRows = room.items.map((item, idx) => {
+  const itemRows = room.items.map((item) => {
     const cat = item.categoryId ? categoryMap.get(item.categoryId) : undefined;
     const catName = cat ? cat.name : 'دسته‌بندی نشده';
     const itemDate = new Date(item.createdAt).toLocaleString('fa-IR', {
@@ -1707,12 +1546,12 @@ app.all('/api/*', (_req: Request, res: Response) => {
 
 // Production vs Development handler
 async function startServer() {
-  const distCandidate = path.join(APP_ROOT, 'dist');
-  const hasBuiltDist = fs.existsSync(path.join(distCandidate, 'index.html'));
+  const cwdDist = path.join(process.cwd(), 'dist');
+  const distPath = fs.existsSync(path.join(cwdDist, 'index.html')) ? cwdDist : __dirname;
+  let useViteDev = !isProd && fs.existsSync(path.resolve(process.cwd(), 'src', 'main.tsx'));
 
-  if (!isProd) {
+  if (useViteDev) {
     try {
-      // Development: Dynamically import Vite so production hosts without devDependencies never fail
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
         server: { middlewareMode: true },
@@ -1722,7 +1561,7 @@ async function startServer() {
       app.use('*', async (req: Request, res: Response, next) => {
         const url = req.originalUrl;
         try {
-          const indexPath = path.resolve(APP_ROOT, 'index.html');
+          const indexPath = path.resolve(process.cwd(), 'index.html');
           let template = fs.readFileSync(indexPath, 'utf-8');
           template = await vite.transformIndexHtml(url, template);
           res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
@@ -1731,26 +1570,13 @@ async function startServer() {
           next(e);
         }
       });
-    } catch (viteErr) {
-      console.warn('Vite dev server unavailable, falling back to static dist build:', viteErr);
-      if (hasBuiltDist) {
-        app.use(express.static(distCandidate));
-        app.get('*', (_req: Request, res: Response) => {
-          res.sendFile(path.join(distCandidate, 'index.html'));
-        });
-      }
+    } catch {
+      useViteDev = false;
     }
-  } else {
-    // Production: serve public assets & built static assets
-    const pubPath = path.join(APP_ROOT, 'public');
-    if (fs.existsSync(pubPath)) {
-      app.use(express.static(pubPath));
-    }
-    const distPath = hasBuiltDist
-      ? distCandidate
-      : typeof __dirname !== 'undefined' && fs.existsSync(path.join(__dirname, 'index.html'))
-      ? __dirname
-      : distCandidate;
+  }
+
+  if (!useViteDev) {
+    // Production: serve built static assets
     app.use(express.static(distPath));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
