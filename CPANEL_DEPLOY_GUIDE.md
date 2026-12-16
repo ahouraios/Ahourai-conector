@@ -42,3 +42,14 @@
 - **`public/`**: آیکون‌ها، `manifest.json`، `sw.js` و `robots.txt`
 - **`app.js`** و **`server.js`**: فایل‌های استاندارد شروع برای Passenger
 - **`package.json`**: فهرست وابستگی‌های زمان اجرا برای `Run NPM Install`
+
+---
+
+## ۴. ساخت یا دریافت مجدد فایل `ahourai-cpanel-update.zip` روی سیستم شخصی
+
+در صورتی که سورس پروژه را از AI Studio دانلود کرده‌اید و فایل زیپ آماده یا پوشه `dist/` در دانلود وجود ندارد، کافی است در پوشه پروژه روی سیستم خود دستور زیر را اجرا کنید تا فایل **`ahourai-cpanel-update.zip`** ساخته شود:
+
+```bash
+npm install
+npm run package:cpanel
+```
